@@ -1,21 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { XMLParser } from 'fast-xml-parser';
-
-interface Fb2Chapter {
-  title: string;
-  paragraphs: string[];
-}
-
-interface Fb2BookData {
-  title: string;
-  author: string;
-  chapters: Fb2Chapter[];
-}
+import { buildPagesFromChapters, type Fb2Chapter, type Fb2BookData } from '../helpers/book';
 
 export default function Fb2Reader() {
   const [book, setBook] = useState<Fb2BookData | null>(null);
+  const [pageIndex, setPageIndex] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(false);
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -84,9 +75,18 @@ export default function Fb2Reader() {
         paragraphs,
       };
     });
+    // Use shared helper to build pages
+    const pages = buildPagesFromChapters(chapters, 1800);
 
-    setBook({ title, author, chapters });
+    setBook({ title, author, chapters, pages });
+    setPageIndex(0);
   };
+
+  // Keep pageIndex within bounds when pages update
+  useEffect(() => {
+    if (!book?.pages) return;
+    setPageIndex((i) => Math.max(0, Math.min(i, book.pages!.length - 1)));
+  }, [book?.pages]);
 
   return (
     <div className="max-w-3xl mx-auto p-5">
@@ -104,20 +104,49 @@ export default function Fb2Reader() {
 
       {book && (
         <article className="leading-relaxed text-lg">
-          <header className="border-b-2 border-gray-100 pb-2">
-            <h1 className="mb-2 text-2xl font-semibold">{book.title}</h1>
-            <p className="text-gray-600 italic m-0">author: {book.author}</p>
+          <header className="border-b-2 border-gray-100 pb-2 flex items-center justify-between">
+            <div>
+              <h1 className="mb-2 text-2xl font-semibold">{book.title}</h1>
+              <p className="text-gray-600 italic m-0">Author: {book.author}</p>
+            </div>
+            <div className="text-sm text-gray-500">{book.pages ? `${pageIndex + 1} / ${book.pages.length}` : ''}</div>
           </header>
 
-          <main className="mt-8">
-            {book.chapters.map((chapter, cIndex) => (
-              <section key={cIndex} className="mb-10">
-                <h2 className="border-b border-gray-200 pb-1 text-xl font-medium">{chapter.title}</h2>
-                {chapter.paragraphs.map((p, pIndex) => (
-                  <p key={pIndex} className="mb-3">{p}</p>
+          <main className="mt-6">
+            {book.pages ? (
+              <div>
+                <div className="mb-4 whitespace-pre-wrap">{book.pages[pageIndex]}</div>
+                <div className="flex gap-2">
+                  <button
+                    aria-label="Previous page"
+                    className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
+                    onClick={() => setPageIndex((i) => Math.max(0, i - 1))}
+                    disabled={pageIndex === 0}
+                  >
+                    Prev
+                  </button>
+                  <button
+                    aria-label="Next page"
+                    className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
+                    onClick={() => setPageIndex((i) => (book.pages ? Math.min(book.pages.length - 1, i + 1) : i + 1))}
+                    disabled={book.pages ? pageIndex >= book.pages.length - 1 : true}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div>
+                {book.chapters.map((chapter, cIndex) => (
+                  <section key={cIndex} className="mb-10">
+                    <h2 className="border-b border-gray-200 pb-1 text-xl font-medium">{chapter.title}</h2>
+                    {chapter.paragraphs.map((p, pIndex) => (
+                      <p key={pIndex} className="mb-3">{p}</p>
+                    ))}
+                  </section>
                 ))}
-              </section>
-            ))}
+              </div>
+            )}
           </main>
         </article>
       )}
