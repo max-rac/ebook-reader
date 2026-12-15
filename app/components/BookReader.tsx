@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { XMLParser } from 'fast-xml-parser';
 import { buildPagesFromChapters, type Fb2Chapter, type Fb2BookData } from '../helpers/book';
+import { sendPages } from '../services/pages';
 
 export default function Fb2Reader() {
   const [book, setBook] = useState<Fb2BookData | null>(null);
@@ -38,7 +39,7 @@ export default function Fb2Reader() {
     const fictionBook = parsedXml?.FictionBook;
 
     if (!fictionBook) {
-      alert('Wybrany plik nie jest poprawnym plikiem FB2!');
+      alert('Selected file is not a valid FB2 file!');
       return;
     }
 
@@ -58,7 +59,7 @@ export default function Fb2Reader() {
       : [fictionBook.body?.section].filter(Boolean);
 
     const chapters: Fb2Chapter[] = rawSections.map((sec: any, index: number) => {
-      let chapterTitle = `Rozdział ${index + 1}`;
+      let chapterTitle = `Chapter ${index + 1}`;
       if (sec?.title) {
         // title.p may be string or array
         if (typeof sec.title.p === 'string') chapterTitle = sec.title.p;
@@ -77,9 +78,23 @@ export default function Fb2Reader() {
     });
     // Use shared helper to build pages
     const pages = buildPagesFromChapters(chapters, 1800);
+    console.log('Next 2 pages:', pages.slice(0, 2));
 
     setBook({ title, author, chapters, pages });
     setPageIndex(0);
+  };
+
+  const handleNextPage = () => {
+    if (!book?.pages) return;
+
+    const nextPageIndex = Math.min(book.pages.length - 1, pageIndex + 1);
+    if (nextPageIndex === pageIndex) return;
+
+    const pages = book.pages.slice(nextPageIndex, nextPageIndex + 2);
+    void sendPages(pages).catch((error: unknown) => {
+      console.error('Failed to send pages:', error);
+    });
+    setPageIndex(nextPageIndex);
   };
 
   // Keep pageIndex within bounds when pages update
@@ -128,7 +143,7 @@ export default function Fb2Reader() {
                   <button
                     aria-label="Next page"
                     className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
-                    onClick={() => setPageIndex((i) => (book.pages ? Math.min(book.pages.length - 1, i + 1) : i + 1))}
+                    onClick={handleNextPage}
                     disabled={book.pages ? pageIndex >= book.pages.length - 1 : true}
                   >
                     Next
