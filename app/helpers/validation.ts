@@ -1,13 +1,12 @@
-export interface PagesPayload {
-    pages: string[];
+export interface ParagraphPayload {
+    paragraph: string;
 }
 
-export function isPagesPayload(value: unknown): value is PagesPayload {
+export function isParagraphPayload(value: unknown): value is ParagraphPayload {
     return (
         typeof value === 'object' &&
         value !== null &&
-        'pages' in value &&
-        Array.isArray(value.pages) &&
-        value.pages.every((page) => typeof page === 'string')
+        'paragraph' in value &&
+        typeof value.paragraph === 'string'
     );
 }

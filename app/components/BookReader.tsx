@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { XMLParser } from 'fast-xml-parser';
 import { buildPagesFromChapters, type Fb2Chapter, type Fb2BookData } from '../helpers/book';
-import { sendPages } from '../services/pages';
+import { sendParagraph } from '../services/paragraph';
 
 export default function Fb2Reader() {
     const [book, setBook] = useState<Fb2BookData | null>(null);
@@ -79,7 +79,6 @@ export default function Fb2Reader() {
         });
         // Use shared helper to build pages
         const pages = buildPagesFromChapters(chapters, 1800);
-        console.log('Next 2 pages:', pages.slice(0, 2));
 
         setBook({ title, author, chapters, pages });
         setPageIndex(0);
@@ -91,11 +90,13 @@ export default function Fb2Reader() {
         const nextPageIndex = Math.min(book.pages.length - 1, pageIndex + 1);
         if (nextPageIndex === pageIndex) return;
 
-        const pages = book.pages.slice(nextPageIndex, nextPageIndex + 2);
-        void sendPages(pages).catch((error: unknown) => {
-            console.error('Failed to send pages:', error);
-        });
         setPageIndex(nextPageIndex);
+    };
+
+    const handleSendParagraph = (paragraph: string) => {
+        void sendParagraph(paragraph).catch((error: unknown) => {
+            console.error('Failed to send paragraph:', error);
+        });
     };
 
     // Keep pageIndex within bounds when pages update
@@ -133,8 +134,43 @@ export default function Fb2Reader() {
                     <main className="mt-6">
                         {book.pages ? (
                             <div>
-                                <div className="mb-4 whitespace-pre-wrap">
-                                    {book.pages[pageIndex]}
+                                <div className="mb-4 space-y-3">
+                                    {(book.pages[pageIndex] ?? '')
+                                        .split(/\n\n+/)
+                                        .map((paragraph) => paragraph.trim())
+                                        .filter(Boolean)
+                                        .map((paragraph, paragraphIndex) => {
+                                            const isChapterTitle = book.chapters.some(
+                                                (chapter) => chapter.title === paragraph,
+                                            );
+
+                                            return isChapterTitle ? (
+                                                <p
+                                                    key={paragraphIndex}
+                                                    className="whitespace-pre-wrap"
+                                                >
+                                                    {paragraph}
+                                                </p>
+                                            ) : (
+                                                <div
+                                                    key={paragraphIndex}
+                                                    className="flex items-start gap-3"
+                                                >
+                                                    <p className="min-w-0 flex-1 whitespace-pre-wrap">
+                                                        {paragraph}
+                                                    </p>
+                                                    <button
+                                                        type="button"
+                                                        className="shrink-0 rounded bg-gray-200 px-2 py-1 text-sm"
+                                                        onClick={() =>
+                                                            handleSendParagraph(paragraph)
+                                                        }
+                                                    >
+                                                        AI
+                                                    </button>
+                                                </div>
+                                            );
+                                        })}
                                 </div>
                                 <div className="flex gap-2">
                                     <button
