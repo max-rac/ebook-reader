@@ -141,24 +141,33 @@ export function chaptersToFullText(chapters: Fb2Chapter[]): string {
 }
 
 export function buildPagesFromChapters(chapters: Fb2Chapter[], size = 1800): string[] {
-    const text = chaptersToFullText(chapters);
+    if (chapters.length === 0 || size <= 0) return [];
+
+    const units = chapters.flatMap((chapter) => [chapter.title, ...chapter.paragraphs]);
     const pages: string[] = [];
-    let i = 0;
-    while (i < text.length) {
-        const end = i + size;
-        if (end >= text.length) {
-            pages.push(text.slice(i).trim());
-            break;
+    let currentPage: string[] = [];
+    let currentLength = 0;
+
+    for (const unit of units) {
+        const normalizedUnit = unit.trim();
+        if (!normalizedUnit) continue;
+
+        const separatorLength = currentPage.length > 0 ? 2 : 0;
+        if (currentLength + separatorLength + normalizedUnit.length > size) {
+            if (currentPage.length > 0) {
+                pages.push(currentPage.join('\n\n'));
+                currentPage = [];
+                currentLength = 0;
+            }
         }
-        const slice = text.slice(i, end);
-        const lastSpace = slice.lastIndexOf(' ');
-        if (lastSpace > Math.floor(size * 0.6)) {
-            pages.push(text.slice(i, i + lastSpace).trim());
-            i = i + lastSpace + 1;
-        } else {
-            pages.push(slice.trim());
-            i = end;
-        }
+
+        currentPage.push(normalizedUnit);
+        currentLength += (currentPage.length > 1 ? 2 : 0) + normalizedUnit.length;
     }
+
+    if (currentPage.length > 0) {
+        pages.push(currentPage.join('\n\n'));
+    }
+
     return pages;
 }

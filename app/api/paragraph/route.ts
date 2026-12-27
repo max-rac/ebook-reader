@@ -1,12 +1,30 @@
-import { isParagraphPayload } from '../../helpers/validation';
+import { isParagraphPayload, MAX_PARAGRAPH_LENGTH } from '../../helpers/validation';
 
 export async function POST(request: Request) {
-    const body: unknown = await request.json();
+    let body: unknown;
 
-    if (!isParagraphPayload(body)) {
-        return Response.json({ error: 'Expected paragraph to be a string.' }, { status: 400 });
+    try {
+        body = await request.json();
+    } catch {
+        return Response.json({ error: 'Request body must be valid JSON.' }, { status: 400 });
     }
 
-    console.log('Received paragraph:', body.paragraph);
+    if (
+        typeof body === 'object' &&
+        body !== null &&
+        'paragraph' in body &&
+        typeof body.paragraph === 'string' &&
+        body.paragraph.length > MAX_PARAGRAPH_LENGTH
+    ) {
+        return Response.json(
+            { error: `Paragraph must be ${MAX_PARAGRAPH_LENGTH} characters or fewer.` },
+            { status: 413 },
+        );
+    }
+
+    if (!isParagraphPayload(body)) {
+        return Response.json({ error: 'Paragraph must be a non-empty string.' }, { status: 400 });
+    }
+
     return Response.json({ received: true });
 }

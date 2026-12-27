@@ -9,6 +9,9 @@ export default function Fb2Reader() {
     const [pageIndex, setPageIndex] = useState<number>(0);
     const [loading, setLoading] = useState<boolean>(false);
     const [error, setError] = useState<string | null>(null);
+    const [paragraphStatus, setParagraphStatus] = useState<
+        Record<string, 'loading' | 'success' | 'error'>
+    >({});
 
     const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
@@ -53,10 +56,25 @@ export default function Fb2Reader() {
         setPageIndex(nextPageIndex);
     };
 
+    const handlePreviousPage = () => {
+        setPageIndex((index) => Math.max(0, index - 1));
+    };
+
     const handleSendParagraph = (paragraph: string) => {
-        void sendParagraph(paragraph).catch((error: unknown) => {
-            console.error('Failed to send paragraph:', error);
-        });
+        setParagraphStatus((status) => ({ ...status, [paragraph]: 'loading' }));
+
+        void sendParagraph(paragraph)
+            .then(() => {
+                setParagraphStatus((status) => ({ ...status, [paragraph]: 'success' }));
+            })
+            .catch((sendError: unknown) => {
+                setParagraphStatus((status) => ({ ...status, [paragraph]: 'error' }));
+                setError(
+                    sendError instanceof Error
+                        ? sendError.message
+                        : 'Could not send the selected paragraph.',
+                );
+            });
     };
 
     return (
@@ -91,13 +109,20 @@ export default function Fb2Reader() {
             )}
 
             {book && (
-                <article className="leading-relaxed text-lg">
+                <article
+                    className="leading-relaxed text-lg"
+                    tabIndex={0}
+                    onKeyDown={(event) => {
+                        if (event.key === 'ArrowLeft') handlePreviousPage();
+                        if (event.key === 'ArrowRight') handleNextPage();
+                    }}
+                >
                     <header className="border-b-2 border-gray-100 pb-2 flex items-center justify-between">
                         <div>
                             <h1 className="mb-2 text-2xl font-semibold">{book.title}</h1>
                             <p className="text-gray-600 italic m-0">Author: {book.author}</p>
                         </div>
-                        <div className="text-sm text-gray-500">
+                        <div className="text-sm text-gray-500" aria-live="polite">
                             {book.pages ? `${pageIndex + 1} / ${book.pages.length}` : ''}
                         </div>
                     </header>
@@ -136,8 +161,24 @@ export default function Fb2Reader() {
                                                         onClick={() =>
                                                             handleSendParagraph(paragraph)
                                                         }
+                                                        disabled={
+                                                            paragraphStatus[paragraph] === 'loading'
+                                                        }
+                                                        aria-label={
+                                                            paragraphStatus[paragraph] === 'error'
+                                                                ? 'Retry sending paragraph'
+                                                                : 'Send paragraph to AI'
+                                                        }
                                                     >
-                                                        AI
+                                                        {paragraphStatus[paragraph] === 'loading'
+                                                            ? 'Sending'
+                                                            : paragraphStatus[paragraph] ===
+                                                                'success'
+                                                              ? 'Sent'
+                                                              : paragraphStatus[paragraph] ===
+                                                                  'error'
+                                                                ? 'Retry'
+                                                                : 'AI'}
                                                     </button>
                                                 </div>
                                             );
@@ -147,7 +188,7 @@ export default function Fb2Reader() {
                                     <button
                                         aria-label="Previous page"
                                         className="px-3 py-1 bg-gray-200 rounded disabled:opacity-50"
-                                        onClick={() => setPageIndex((i) => Math.max(0, i - 1))}
+                                        onClick={handlePreviousPage}
                                         disabled={pageIndex === 0}
                                     >
                                         Prev

@@ -6,6 +6,12 @@ export async function sendParagraph(paragraph: string): Promise<void> {
     });
 
     if (!response.ok) {
-        throw new Error(`Failed to send paragraph: ${response.status} ${response.statusText}`);
+        let detail = '';
+        try {
+            const body = (await response.json()) as { error?: unknown };
+            if (typeof body.error === 'string') detail = body.error;
+        } catch {}
+
+        throw new Error(detail || `Failed to send paragraph: ${response.status}`);
     }
 }
